@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Commerce Product Dashboard</title>
+    <meta name="description" content="Multi-source e-commerce product scraper and price comparison dashboard">
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lucide-static@0.263.1/font/lucide.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+
+<body>
+
+    <!-- ─── Header ──────────────────────────────────────────── -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <svg class="logo-svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2">
+                    <circle cx="9" cy="21" r="1" />
+                    <circle cx="20" cy="21" r="1" />
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6" />
+                </svg>
+                <div>
+                    <h1>Product Dashboard</h1>
+                    <p class="subtitle">Multi-Source E-Commerce Scraper & Analytics</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-scrape" class="btn btn-primary" onclick="scrapeAll()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8" />
+                        <path d="m21 21-4.35-4.35" />
+                    </svg>
+                    Scrape All Sources
+                </button>
+                <div class="export-group">
+                    <button class="btn btn-secondary" onclick="exportData('csv')">CSV</button>
+                    <button class="btn btn-secondary" onclick="exportData('excel')">Excel</button>
+                    <button class="btn btn-secondary" onclick="exportData('json')">JSON</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ─── Loading Overlay ──────────────────────────────────── -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="loader">
+            <div class="spinner"></div>
+            <p id="loading-text">Scraping data from all sources...</p>
+        </div>
+    </div>
+
+    <!-- ─── Notification Toast ───────────────────────────────── -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- ─── Main Content ─────────────────────────────────────── -->
+    <main class="main">
+
+        <!-- Summary Cards -->
+        <section class="stats-grid">
+            <div class="stat-card stat-total">
+                <div class="stat-icon-svg"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <path
+                            d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                    </svg></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="stat-total">{{ summary.total or 0 }}</span>
+                    <span class="stat-label">Total Products</span>
+                </div>
+            </div>
+            <div class="stat-card stat-avg">
+                <div class="stat-icon-svg"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <line x1="12" y1="1" x2="12" y2="23" />
+                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                    </svg></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="stat-avg">${{ "%.2f"|format(summary.avg_price or 0) }}</span>
+                    <span class="stat-label">Average Price</span>
+                </div>
+            </div>
+            <div class="stat-card stat-sources">
+                <div class="stat-icon-svg"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="2" y1="12" x2="22" y2="12" />
+                        <path
+                            d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                    </svg></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="stat-sources">{{ summary.sources or 0 }}</span>
+                    <span class="stat-label">Data Sources</span>
+                </div>
+            </div>
+            <div class="stat-card stat-categories">
+                <div class="stat-icon-svg"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                    </svg></div>
+                <div class="stat-info">
+                    <span class="stat-value" id="stat-categories">{{ summary.categories or 0 }}</span>
+                    <span class="stat-label">Categories</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Source Badges -->
+        <section class="source-badges">
+            {% for key, cfg in sources_config.items() %}
+            <div class="source-badge" style="--source-color: {{ cfg.color }}">
+                <span class="badge-dot"></span>
+                <span class="badge-name">{{ cfg.name }}</span>
+                <span class="badge-count">
+                    {% set ns = namespace(count=0) %}
+                    {% for s in source_stats %}
+                    {% if s.source == key %}{% set ns.count = s.count %}{% endif %}
+                    {% endfor %}
+                    {{ ns.count }}
+                </span>
+            </div>
+            {% endfor %}
+        </section>
+
+        <!-- Charts Row -->
+        <section class="charts-row">
+            <div class="chart-card">
+                <h3 class="chart-title">Price Comparison by Source</h3>
+                <canvas id="priceChart"></canvas>
+            </div>
+            <div class="chart-card">
+                <h3 class="chart-title">Top Categories</h3>
+                <canvas id="categoryChart"></canvas>
+            </div>
+        </section>
+
+        <!-- Source Stats Table -->
+        <section class="source-stats-section">
+            <h3 class="section-title">Source Performance</h3>
+            <div class="table-wrapper">
+                <table class="data-table source-table">
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Products</th>
+                            <th>Avg Price</th>
+                            <th>Min Price</th>
+                            <th>Max Price</th>
+                            <th>Avg Rating</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in source_stats %}
+                        <tr>
+                            <td class="source-cell">
+                                <span class="source-dot"
+                                    style="background: {{ sources_config.get(s.source, {}).get('color', '#666') }}"></span>
+                                {{ sources_config.get(s.source, {}).get('name', s.source) }}
+                            </td>
+                            <td><strong>{{ s.count }}</strong></td>
+                            <td>${{ "%.2f"|format(s.avg_price) }}</td>
+                            <td class="price-low">${{ "%.2f"|format(s.min_price) }}</td>
+                            <td class="price-high">${{ "%.2f"|format(s.max_price) }}</td>
+                            <td>{{ s.avg_rating }} / 5</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Products Table -->
+        <section class="products-section">
+            <div class="section-header">
+                <h3 class="section-title">All Products ({{ product_count }})</h3>
+                <div class="filter-group">
+                    <select id="filter-source" onchange="filterProducts()">
+                        <option value="all">All Sources</option>
+                        {% for key, cfg in sources_config.items() %}
+                        <option value="{{ key }}">{{ cfg.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" id="filter-search" placeholder="Search products..." oninput="filterProducts()">
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table products-table" id="products-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Product</th>
+                            <th>Price</th>
+                            <th>Category</th>
+                            <th>Rating</th>
+                            <th>Source</th>
+                            <th>Stock</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in products %}
+                        <tr data-source="{{ p.source }}" data-title="{{ p.title|lower }}">
+                            <td class="row-num">{{ loop.index }}</td>
+                            <td class="product-title" title="{{ p.title }}">{{ p.title[:50] }}{% if p.title|length > 50
+                                %}...{% endif %}</td>
+                            <td class="price">${{ "%.2f"|format(p.price) }}</td>
+                            <td><span class="category-tag">{{ p.category }}</span></td>
+                            <td>{{ "★" * (p.rating|int) }}{{ "☆" * (5 - p.rating|int) }}</td>
+                            <td>
+                                <span class="source-tag"
+                                    style="--source-color: {{ sources_config.get(p.source, {}).get('color', '#666') }}">
+                                    {{ sources_config.get(p.source, {}).get('name', p.source) }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if p.in_stock %}
+                                <span class="stock-in">In Stock</span>
+                                {% else %}
+                                <span class="stock-out">Out of Stock</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ─── Footer ──────────────────────────────────────────── -->
+    <footer class="footer">
+        <p>Built with Python, Flask, BeautifulSoup & Chart.js — <strong>DINAR S.</strong> | Web Scraping & Automation
+            Specialist</p>
+    </footer>
+
+    <script src="/static/app.js"></script>
+
+</body>
+
+</html>
